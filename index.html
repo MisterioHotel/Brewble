@@ -216,10 +216,13 @@
     background:linear-gradient(90deg,#8a5fd0,#d8a441,#ffe9a8);transition:width .18s ease}
   #spellHint{margin:0;font-size:15px;color:#efe2c8;max-width:520px;
     text-shadow:0 2px 10px #000}
-  /* el libro de logros: el folio aparece con fade sobre la mesa */
+  /* el libro de logros: el folio aparece con fade sobre la mesa.
+     Sin fondo oscuro aquí: este overlay va ENCIMA del lienzo 3D y
+     oscurecería el propio libro; el velo que apaga la mesa vive
+     dentro de la escena, detrás del folio (logrosVeil) */
   #logrosOverlay{position:fixed;inset:0;z-index:16;display:flex;
     align-items:flex-end;justify-content:center;padding:18px;
-    background:rgba(10,6,18,.72);opacity:0;visibility:hidden;
+    background:transparent;opacity:0;visibility:hidden;
     transition:opacity .55s ease,visibility .55s}
   #logrosOverlay.show{opacity:1;visibility:visible}
   #logrosLoading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
@@ -231,6 +234,34 @@
   body.logros-single #btnLogrosPrev,body.logros-single #btnLogrosNext{display:block}
   #btnLogros{min-height:46px;padding:9px 16px;font-size:15.5px;white-space:nowrap}
   @media (max-width:700px){#btnLogros{font-size:13px;padding:9px 11px}}
+  /* panel secreto de pruebas: no existe en el juego normal,
+     solo aparece tras el gesto escondido con Titi */
+  #debugPanel{position:fixed;inset:0;z-index:30;display:none;
+    align-items:center;justify-content:center;
+    background:rgba(8,4,14,.62);padding:14px;
+    padding-bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 14px)}
+  #debugPanel.show{display:flex}
+  #debugCard{width:100%;max-width:480px;max-height:88vh;overflow:auto;
+    border-radius:20px;padding:20px 22px;
+    background:linear-gradient(180deg,rgba(40,24,52,.97),rgba(22,13,32,.97));
+    border:1px dashed rgba(143,242,228,.55);
+    box-shadow:0 24px 60px rgba(0,0,0,.7)}
+  #debugCard h2{margin:0 0 4px;font-size:23px;color:#8ff2e4;font-weight:600}
+  #debugCard p{margin:0 0 10px;font-size:14px;line-height:1.5;color:#cdbfe0}
+  #debugState{font-size:14.5px;color:#ffe9b0;background:rgba(0,0,0,.28);
+    border-radius:12px;padding:9px 12px;margin-bottom:12px;line-height:1.55}
+  #debugCard h3{margin:14px 0 7px;font-size:13px;letter-spacing:.14em;
+    text-transform:uppercase;color:#c9a86a;font-weight:600}
+  .debugRow{display:flex;flex-wrap:wrap;gap:8px}
+  .debugRow button{min-height:42px;padding:8px 14px;font-size:14.5px}
+  .debugRow button.on{background:linear-gradient(180deg,#6d3f8f,#47245f);
+    border-color:rgba(246,217,139,.9);color:#ffe9a8}
+  .debugGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .debugGrid button{min-height:46px;padding:8px 10px;font-size:14.5px}
+  #debugMsg{min-height:20px;margin:12px 0 0;color:#8ff2e4;font-size:14.5px}
+  #debugClose{width:100%;margin-top:14px}
+  @media (max-width:480px){.debugGrid{grid-template-columns:1fr}
+    #debugCard{padding:16px}}
   #tooltip{position:fixed;z-index:10;pointer-events:none;padding:5px 12px;border-radius:9px;
     font-size:13.5px;opacity:0;transform:translate(-50%,-150%);white-space:nowrap;
     transition:opacity .35s ease,transform .35s ease}
@@ -1346,6 +1377,38 @@ var FR={
 "El botón «Logros», arriba, abre con un fundido el libro de sellos, hermano del grimorio. Consigues sellos al fabricar cada poción del grimorio, al alcanzar grandes calidades y al descubrir secretos, y en su otra página quedan tus récords de calidad. El objetivo del taller: fabricar las cinco pociones y reunir todos los sellos.":"Le bouton « Succès », en haut, ouvre en fondu le livre des sceaux, frère du grimoire. Tu gagnes des sceaux en préparant chaque potion du grimoire, en atteignant de grandes qualités et en découvrant des secrets, et sur son autre page restent tes records de qualité. L'objectif de l'atelier : préparer les cinq potions et réunir tous les sceaux.",
 "Cuando remuevas la poción, toca «Hechizar» y traza el contorno que aparezca con el dedo o el cursor, sin salirte. Es el último paso antes de embotellar.":"Quand tu auras remué la potion, touche « Enchanter » et trace le contour qui apparaîtra avec le doigt ou le curseur, sans en sortir. C'est la dernière étape avant de mettre en bouteille.",
 "Arriba tienes el botón «Logros»: ahí se guardan tus sellos y tus récords. El objetivo es fabricar las cinco pociones del grimorio.":"En haut, tu as le bouton « Succès » : tes sceaux et tes records y sont gardés. L'objectif est de préparer les cinq potions du grimoire.",
+/* ---- panel secreto de pruebas (debug) ---- */
+"Modo debug":"Mode debug",
+"Solo para probar, brujito. Cierra el panel y el juego sigue como estaba.":"Juste pour tester, petit sorcier. Ferme le panneau et le jeu continue comme avant.",
+"Receta actual":"Recette actuelle",
+"Saltar a un paso":"Aller à une étape",
+"Caldero vacío":"Chaudron vide",
+"Ingredientes dentro":"Ingrédients dedans",
+"Removida y fuego listo":"Remuée, feu prêt",
+"Hechizar ahora":"Enchanter maintenant",
+"Lista para embotellar":"Prête à mettre en bouteille",
+"Probar cosas":"Essayer des choses",
+"Completar y embotellar":"Terminer et mettre en bouteille",
+"Todos los ingredientes al caldero":"Tous les ingrédients dans le chaudron",
+"Desbloquear todos los sellos":"Débloquer tous les sceaux",
+"Titi príncipe":"Titi prince",
+"Reiniciar el progreso":"Réinitialiser la progression",
+"¿Seguro? Toca otra vez para borrar sellos y récords":"Sûr ? Touche encore pour effacer sceaux et records",
+"Cerrar y seguir jugando":"Fermer et continuer à jouer",
+"Ingredientes: ":"Ingrédients : ",
+"Vueltas: ":"Tours : ",
+"Fuego: ":"Feu : ",
+"Hechizada: sí":"Enchantée : oui",
+"Hechizada: no":"Enchantée : non",
+"Sellos: ":"Sceaux : ",
+"Caldero limpio, como recién fregado.":"Chaudron propre, comme fraîchement récuré.",
+"Ingredientes de la receta, pesados al gramo.":"Ingrédients de la recette, pesés au gramme près.",
+"Removida y con el fuego justo. A hechizar cuando quieras.":"Remuée et feu juste. À enchanter quand tu veux.",
+"Todos los sellos desbloqueados. Mira el libro de logros.":"Tous les sceaux débloqués. Regarde le livre des succès.",
+"Progreso borrado: sellos, récords y monedas como al principio.":"Progression effacée : sceaux, records et pièces comme au début.",
+"Ya estaba todo dentro, brujito.":"Tout était déjà dedans, petit sorcier.",
+"Todo dentro del caldero, brujito. A remover.":"Tout est dans le chaudron, petit sorcier. À remuer.",
+"¡Conjuro trazado! Precisión del 100%. Embotéllala cuando quieras.":"Sortilège tracé ! Précision de 100 %. Mets-la en bouteille quand tu veux.",
 };
 var HERB_FR={lavanda:['la','lavande'],salvia:['la','sauge'],
   romero:['le','romarin'],menta:['la','menthe'],manzanilla:['la','camomille']};
@@ -5688,11 +5751,252 @@ function sealsCount(){
     return logrosData.seals[d.id];
   }).length;
 }
+
+/* ================= modo debug secreto =================
+   Para probar el juego sin hacer la poción entera. No hay botón
+   ni pista alguna: se abre soltando a Titi en un sitio cualquiera,
+   luego en el caldero y luego en un sitio cualquiera otra vez,
+   todo seguido. Si la Poción Milagro está terminada, soltarla en
+   el caldero es del príncipe y la secuencia se cancela: el easter
+   egg manda siempre. Cerrar el panel no toca el progreso. */
+var debugSeq=0,debugSeqAt=0;
+var debugPanel=null,debugStateEl=null,debugMsgEl=null;
+var debugRecipeBtns=[],debugResetBtn=null,debugResetArmed=false;
+function debugNoteFrogDrop(inCauldron){
+  var now=performance.now();
+  if(now-debugSeqAt>30000)debugSeq=0; /* todo seguido, sin pausa larga */
+  debugSeqAt=now;
+  if(inCauldron){
+    debugSeq=(debugSeq===1)?2:0;
+  }else if(debugSeq===2){
+    debugSeq=0;
+    setTimeout(openDebugPanel,650);
+  }else debugSeq=1;
+}
+function debugCancelSeq(){debugSeq=0;}
+function debugSay(msg){
+  if(debugMsgEl)debugMsgEl.textContent=tr(msg);
+  refreshDebugPanel();
+}
+function debugPrepare(){
+  /* deja el taller en un estado limpio para saltar de paso:
+     fuera overlays y conjuros a medias, sin tocar los sellos */
+  document.getElementById('finishOverlay').classList.remove('show');
+  if(spellOpen)cancelSpell(true);
+  if(finished)resetPotion();
+  resting=false;
+}
+function debugFillRecipe(){
+  debugPrepare();
+  var r=targetRecipe();
+  ingredients=[];stirTurns=0;calmScore=1;
+  rested=false;spellScore=0;spellBonus=0;finished=false;
+  var centers={bajo:17,medio:52,alto:85};
+  fireLevel=centers[r.fire];fireInZone=10;fireTotal=10;
+  r.need.forEach(function(n){
+    addIngredient(n.essence,n.color,
+      '#'+new THREE.Color(n.color).getHexString(),n.herbId,n.grams,
+      n.essence==='cabellos dorados de unicornio');
+  });
+  refreshButtons();
+}
+function debugStage(stage){
+  ensureAudio();sndClink();
+  if(stage==='vacio'){
+    debugPrepare();resetPotion();
+    debugSay('Caldero limpio, como recién fregado.');
+  }else if(stage==='ingredientes'){
+    debugFillRecipe();
+    debugSay('Ingredientes de la receta, pesados al gramo.');
+  }else if(stage==='removida'){
+    debugFillRecipe();stirTurns=targetRecipe().turns;
+    refreshButtons();
+    debugSay('Removida y con el fuego justo. A hechizar cuando quieras.');
+  }else if(stage==='hechizar'){
+    debugFillRecipe();stirTurns=targetRecipe().turns;
+    closeDebugPanel();refreshButtons();startSpell();
+  }else if(stage==='lista'){
+    debugFillRecipe();stirTurns=targetRecipe().turns;
+    rested=true;spellScore=100;spellBonus=12;
+    closeDebugPanel();refreshButtons();
+    setHint('¡Conjuro trazado! Precisión del 100%. Embotéllala cuando quieras.');
+  }
+}
+function debugComplete(){
+  ensureAudio();
+  debugFillRecipe();stirTurns=targetRecipe().turns;
+  rested=true;spellScore=100;spellBonus=12;
+  closeDebugPanel();refreshButtons();
+  btnBottle.click();
+}
+function debugAllIngredients(){
+  ensureAudio();sndClink();debugPrepare();
+  var added=0;
+  function give(essence,color,css,herbId,grams){
+    var there=ingredients.some(function(i){
+      return herbId?i.herbId===herbId:i.essence===essence;});
+    if(there)return;
+    addIngredient(essence,color,css,herbId,grams,false);added++;
+  }
+  BOTTLES.forEach(function(b){give(b.essence,b.color,b.css,null,5);});
+  HERBS.forEach(function(h){give(h.powder,h.color,h.css,h.id,3);});
+  RECIPES.forEach(function(r){r.need.forEach(function(n){
+    if(/extracto/.test(n.essence))
+      give(n.essence,n.color,
+        '#'+new THREE.Color(n.color).getHexString(),null,n.grams);
+  });});
+  refreshButtons();
+  debugSay(added?'Todo dentro del caldero, brujito. A remover.'
+    :'Ya estaba todo dentro, brujito.');
+}
+function debugAllSeals(){
+  ensureAudio();sndClink();
+  SEAL_DEFS.forEach(function(d){logrosData.seals[d.id]=true;});
+  saveLogros();
+  debugSay('Todos los sellos desbloqueados. Mira el libro de logros.');
+}
+function debugPrince(){
+  ensureAudio();
+  debugPrepare();princeCleanup();
+  if(frogTimer){clearTimeout(frogTimer);frogTimer=null;}
+  if(frog)frog.visible=true;
+  for(var i=0;i<RECIPES.length;i++)
+    if(RECIPES[i].title==='Poción Milagro')recipeIdx=i;
+  if(bookChapter==='pociones')refreshBookPages();
+  debugFillRecipe();stirTurns=targetRecipe().turns;
+  closeDebugPanel();refreshButtons();
+  startPrinceSequence();
+}
+function debugResetProgress(){
+  ensureAudio();
+  if(!debugResetArmed){
+    debugResetArmed=true;
+    if(debugResetBtn)debugResetBtn.textContent=
+      tr('¿Seguro? Toca otra vez para borrar sellos y récords');
+    setTimeout(function(){
+      debugResetArmed=false;
+      if(debugResetBtn)debugResetBtn.textContent=
+        tr('Reiniciar el progreso');
+    },4500);
+    return;
+  }
+  debugResetArmed=false;
+  if(debugResetBtn)debugResetBtn.textContent=tr('Reiniciar el progreso');
+  logrosData={seals:{},best:{},bestOverall:0,bottled:0,bestSpell:0};
+  saveLogros();coins=125;refreshButtons();
+  debugSay('Progreso borrado: sellos, récords y monedas como al principio.');
+}
+function refreshDebugPanel(){
+  if(!debugPanel||!debugPanel.classList.contains('show'))return;
+  var r=targetRecipe();
+  var inside=r.need.filter(function(n){
+    return ingredients.some(function(i){
+      return n.herbId?i.herbId===n.herbId:i.essence===n.essence;});
+  }).length;
+  debugStateEl.textContent=
+    '«'+tr(r.title)+'» · '+tr('Ingredientes: ')+inside+'/'+r.need.length+
+    ' · '+tr('Vueltas: ')+stirTurns.toFixed(1)+'/'+r.turns+
+    ' · '+tr('Fuego: ')+tr(fireZone())+
+    ' · '+tr(rested?'Hechizada: sí':'Hechizada: no')+
+    ' · '+tr('Sellos: ')+sealsCount()+'/'+SEAL_DEFS.length;
+  debugRecipeBtns.forEach(function(b,i){
+    b.classList.toggle('on',i===recipeIdx);});
+}
+function buildDebugPanel(){
+  debugPanel=document.createElement('div');
+  debugPanel.id='debugPanel';
+  var card=document.createElement('div');card.id='debugCard';
+  var h=document.createElement('h2');h.textContent=tr('Modo debug');
+  var p=document.createElement('p');
+  p.textContent=tr('Solo para probar, brujito. Cierra el panel y el juego sigue como estaba.');
+  debugStateEl=document.createElement('div');debugStateEl.id='debugState';
+  card.appendChild(h);card.appendChild(p);card.appendChild(debugStateEl);
+  function heading(text){
+    var el=document.createElement('h3');el.textContent=tr(text);
+    card.appendChild(el);return el;
+  }
+  function button(parent,label,fn,cls){
+    var b=document.createElement('button');
+    b.className=cls||'plate';b.textContent=tr(label);
+    b.addEventListener('click',fn);parent.appendChild(b);return b;
+  }
+  heading('Receta actual');
+  var recipes=document.createElement('div');recipes.className='debugRow';
+  card.appendChild(recipes);
+  RECIPES.forEach(function(r,i){
+    var b=button(recipes,r.title,function(){
+      ensureAudio();sndClink();recipeIdx=i;
+      if(bookChapter==='pociones')refreshBookPages();
+      refreshButtons();refreshDebugPanel();
+    });
+    debugRecipeBtns.push(b);
+  });
+  heading('Saltar a un paso');
+  var stages=document.createElement('div');stages.className='debugGrid';
+  card.appendChild(stages);
+  button(stages,'Caldero vacío',function(){debugStage('vacio');});
+  button(stages,'Ingredientes dentro',
+    function(){debugStage('ingredientes');});
+  button(stages,'Removida y fuego listo',
+    function(){debugStage('removida');});
+  button(stages,'Hechizar ahora',function(){debugStage('hechizar');});
+  button(stages,'Lista para embotellar',function(){debugStage('lista');});
+  button(stages,'Completar y embotellar',debugComplete,'pillBtn primary');
+  heading('Probar cosas');
+  var tries=document.createElement('div');tries.className='debugGrid';
+  card.appendChild(tries);
+  button(tries,'Todos los ingredientes al caldero',debugAllIngredients);
+  button(tries,'Desbloquear todos los sellos',debugAllSeals);
+  button(tries,'Titi príncipe',debugPrince);
+  debugResetBtn=button(tries,'Reiniciar el progreso',debugResetProgress);
+  debugMsgEl=document.createElement('p');debugMsgEl.id='debugMsg';
+  card.appendChild(debugMsgEl);
+  var close=button(card,'Cerrar y seguir jugando',function(){
+    ensureAudio();sndClink();closeDebugPanel();
+  },'pillBtn primary');
+  close.id='debugClose';
+  debugPanel.appendChild(card);
+  debugPanel.addEventListener('pointerdown',function(e){
+    if(e.target===debugPanel)closeDebugPanel();
+  });
+  document.body.appendChild(debugPanel);
+}
+function openDebugPanel(){
+  if(!debugPanel)buildDebugPanel();
+  debugResetArmed=false;
+  if(debugResetBtn)debugResetBtn.textContent=tr('Reiniciar el progreso');
+  if(debugMsgEl)debugMsgEl.textContent='';
+  debugPanel.classList.add('show');
+  refreshDebugPanel();
+  ensureAudio();sndMagic();
+}
+function closeDebugPanel(){
+  if(debugPanel)debugPanel.classList.remove('show');
+}
 /* el folio de los sellos, hermano del grimorio */
 var logrosGroup=null,logrosMats=[],logrosPageMats={};
 var logrosReady=false,logrosOpen=false,logrosTexKey='';
 var logrosSide='left',logrosSingle=false;
 var logrosOverlay=document.getElementById('logrosOverlay');
+/* el velo que oscurece la mesa va DENTRO de la escena, detrás del
+   libro (renderOrder 20, el folio va a 30): como fondo del overlay
+   HTML quedaba encima del lienzo y el libro se veía a través de una
+   cortina casi negra. Así la mesa se apaga y el folio queda tan
+   claro como el grimorio */
+var logrosVeilMat=new THREE.MeshBasicMaterial({color:0x0a0612,
+  transparent:true,opacity:0,depthWrite:false,depthTest:false,fog:false});
+var logrosVeil=new THREE.Mesh(new THREE.PlaneGeometry(9,6),logrosVeilMat);
+logrosVeil.position.set(0,0,-1.55);
+logrosVeil.renderOrder=20;logrosVeil.frustumCulled=false;
+logrosVeil.visible=false;
+camera.add(logrosVeil);
+/* luz cálida propia, como la vela junto al grimorio (bookLight):
+   las luces de la mesa quedan lejos del folio flotante y su brillo
+   dependería de dónde esté la cámara en ese momento */
+var LOGROS_LIGHT=1.05;
+var logrosLight=new THREE.PointLight(0xffe2b0,0,3.2,1.6);
+logrosLight.position.set(0.32,0.42,-0.32);
+camera.add(logrosLight);
 function fitLogrosBook(){
   if(!logrosGroup)return;
   var aspect=window.innerWidth/Math.max(1,window.innerHeight);
@@ -5753,7 +6057,11 @@ loadModel('folio',false,function(folio){
         c.emissive=new THREE.Color(0xffffff);c.emissiveIntensity=0.34;
         if(o.name==='page_surface_left')logrosPageMats.L=c;
         else logrosPageMats.R=c;
-      }
+      }else if(o.name==='bookmark'){c.metalness=0.35;c.roughness=0.55;}
+      else if(o.name==='cover_left'||o.name==='cover_right'){
+        c.metalness=0.08;c.roughness=0.62;}
+      else if(o.name==='spine'){c.metalness=0.05;c.roughness=0.7;}
+      else{c.metalness=0;c.roughness=0.86;}
       logrosMats.push(c);
       return c;
     });
@@ -5771,13 +6079,18 @@ loadModel('folio',false,function(folio){
 function fadeLogrosIn(){
   if(!logrosReady)return;
   cancelTweensFor(logrosGroup);
+  cancelTweensFor(logrosVeil);
   document.getElementById('logrosLoading').style.display='none';
   logrosGroup.visible=true;
+  logrosVeil.visible=true;
   fitLogrosBook();
   var fit=logrosGroup.userData.fit||1;
+  var veilFrom=logrosVeilMat.opacity,lightFrom=logrosLight.intensity;
   tween(reduceMotion?0.01:0.6,function(k){
     var e=ease(k);
     setLogrosOpacity(e);
+    logrosVeilMat.opacity=veilFrom+(0.72-veilFrom)*e;
+    logrosLight.intensity=lightFrom+(LOGROS_LIGHT-lightFrom)*e;
     logrosGroup.scale.setScalar(fit*(0.94+0.06*e));
     logrosGroup.position.y=-0.07+0.07*e;
   },null,logrosGroup);
@@ -5792,6 +6105,14 @@ function openLogros(){
     logrosReady?'none':'block';
   redrawLogrosPages();
   if(logrosReady)fadeLogrosIn();
+  else{ /* el folio aún carga: la mesa se apaga ya, el libro llega luego */
+    logrosVeil.visible=true;
+    cancelTweensFor(logrosVeil);
+    var veilFrom=logrosVeilMat.opacity;
+    tween(reduceMotion?0.01:0.55,function(k){
+      logrosVeilMat.opacity=veilFrom+(0.72-veilFrom)*ease(k);
+    },null,logrosVeil);
+  }
 }
 function closeLogros(){
   if(!logrosOpen)return;
@@ -5800,17 +6121,28 @@ function closeLogros(){
   document.body.classList.remove('logros-single');
   logrosOverlay.classList.remove('show');
   logrosOverlay.setAttribute('aria-hidden','true');
+  cancelTweensFor(logrosVeil);
+  var veilFrom=logrosVeilMat.opacity,lightFrom=logrosLight.intensity;
   if(logrosGroup&&logrosGroup.visible){
     cancelTweensFor(logrosGroup);
     var fit=logrosGroup.userData.fit||1;
     tween(reduceMotion?0.01:0.45,function(k){
       var e=ease(k);
       setLogrosOpacity(1-e);
+      logrosVeilMat.opacity=veilFrom*(1-e);
+      logrosLight.intensity=lightFrom*(1-e);
       logrosGroup.scale.setScalar(fit*(1-0.05*e));
       logrosGroup.position.y=-0.05*e;
     },function(){
-      if(!logrosOpen)logrosGroup.visible=false;
+      if(!logrosOpen){logrosGroup.visible=false;logrosVeil.visible=false;}
     },logrosGroup);
+  }else if(logrosVeil.visible){
+    tween(reduceMotion?0.01:0.45,function(k){
+      logrosVeilMat.opacity=veilFrom*(1-ease(k));
+      logrosLight.intensity=lightFrom*(1-ease(k));
+    },function(){
+      if(!logrosOpen)logrosVeil.visible=false;
+    },logrosVeil);
   }
 }
 document.getElementById('btnLogros').addEventListener('click',openLogros);
@@ -6971,11 +7303,16 @@ function releaseEntry(entry,zone){
   zoneRing.visible=false;dragShadow.visible=false;
   refreshHintRings(null,null);
   var obj=entry.obj;
+  if(entry.kind!=='frog')debugCancelSeq();
   if(entry.kind==='frog'&&frog){
     held=null;
     if(zone&&zone.type==='frogCauldron'&&milagroReady()){
+      /* la Poción Milagro manda: príncipe, y el gesto secreto
+         se cancela para no pisar el easter egg */
+      debugCancelSeq();
       startPrinceSequence();
     }else if(zone&&zone.type==='frogCauldron'){
+      debugNoteFrogDrop(true);
       frogState='escape';
       sayTip(FROG_CAULDRON_SHOUTS[
         (Math.random()*FROG_CAULDRON_SHOUTS.length)|0]);
@@ -6999,6 +7336,7 @@ function releaseEntry(entry,zone){
           },2300);
         },0.12);
     }else{
+      debugNoteFrogDrop(false);
       sayTip('Ufff.. Qué susto me has dado!!');
       setHint('Titi vuelve a su sitio de un saltito.');
       tone(520,0.16,'sine',0.06,300);
