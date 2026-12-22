@@ -4213,9 +4213,14 @@ var wandObj=null,wandBusy=false,wandRing=null;
    El personaje es el príncipe central de «Fairytale» de James
    Bayer (CC-BY-4.0), extraído de su escena de tres personajes,
    con el pelo teñido de negro y los ojos de azul; como el modelo
-   no trae esqueleto, se mira las manos y salta de alegría con
-   animación por código de cuerpo entero. La recreación anterior
-   queda solo como reserva por si el modelo no llegara a cargar. */
+   no trae esqueleto, se articula por código: la cabeza gira sobre
+   un pivote en el cuello y los brazos se doblan por hombro y codo
+   con pesos suaves por vértice, para que se mire las manos,
+   salte con los brazos bajos y se despida con una reverencia
+   sin parecer un muñeco. Nada de brazos por encima de la
+   cabeza: al levantarlos parecía que se partía los hombros.
+   La recreación anterior queda solo como reserva por si el modelo
+   no llegara a cargar. */
 var princeObj=null,princeParts={},princeActive=false,princeStartedAt=0;
 var princeTilt=null,princeModelReady=false;
 var princeTimers=[];
@@ -4242,6 +4247,190 @@ function mistBurst(origin,count,spread){
     p.sprite.material.rotation=Math.random()*Math.PI*2;
     done++;
   }
+}
+/* articulación del modelo real: cabeza con pivote en el cuello y
+   brazos con pesos suaves por vértice. Cada vértice de la manga y
+   la mano gira alrededor del hombro (y del codo) según lo lejos
+   que esté del torso: cerca del pecho apenas se mueve, del codo
+   a la mano se mueve entero, y entre medias la tela se estira un
+   poco sin dejar huecos ni costuras. */
+var princeRig=null;
+var PRINCE_SHOULDER={x:0.105,y:0.645,z:-0.018};
+var PRINCE_ELBOW={x:0.198,y:0.492,z:-0.012};
+function princeSmooth(a,b,x){
+  var t=Math.min(1,Math.max(0,(x-a)/(b-a)));
+  return t*t*(3-2*t);
+}
+function rigPrinceModel(obj){
+  var headPivot=new THREE.Group();
+  headPivot.position.set(0,0.672,-0.008);
+  ['head','hair','crown','eyes'].forEach(function(name){
+    var m=obj.getObjectByName(name);
+    if(!m)return;
+    m.parent.remove(m);
+    m.position.sub(headPivot.position);
+    m.frustumCulled=false;
+    headPivot.add(m);
+  });
+  obj.add(headPivot);
+  var skins=[];
+  ['suit','arms'].forEach(function(name){
+    var m=obj.getObjectByName(name);
+    if(!m)return;
+    m.frustumCulled=false;
+    var pos=m.geometry.attributes.position;
+    var nor=m.geometry.attributes.normal;
+    var base=new Float32Array(pos.array);
+    var baseN=nor?new Float32Array(nor.array):null;
+    var verts=[];
+    for(var i=0;i<pos.count;i++){
+      var x=base[i*3],y=base[i*3+1],z=base[i*3+2];
+      var side=x<0?-1:1;
+      var rx=x-side*PRINCE_SHOULDER.x,ry=y-PRINCE_SHOULDER.y,
+          rz=z-PRINCE_SHOULDER.z;
+      /* s: distancia a lo largo del brazo en reposo, del hombro
+         a la muñeca; r: distancia al eje del brazo */
+      var s=rx*side*0.54-ry*0.84+rz*0.05;
+      var dx=rx-side*0.54*s,dy=ry+0.84*s,dz=rz-0.05*s;
+      var r=Math.sqrt(dx*dx+dy*dy+dz*dz);
+      var w=princeSmooth(0.015,0.115,s)*
+            (1-princeSmooth(0.045,0.085,r))*
+            princeSmooth(0.07,0.115,Math.abs(x));
+      if(w<0.002)continue;
+      verts.push({i:i,side:side,w:w,
+        w2:w*princeSmooth(0.145,0.215,s)});
+    }
+    skins.push({pos:pos,nor:nor,base:base,baseN:baseN,verts:verts});
+  });
+  /* charreteras doradas: tapan la zona donde la manga se estira
+     al mover el brazo, y le quedan de príncipe */
+  var gold=new THREE.MeshStandardMaterial({color:0xd9a83e,
+    roughness:0.35,metalness:0.75,envMap:envTex,envMapIntensity:0.9});
+  [-1,1].forEach(function(side){
+    var ep=new THREE.Mesh(new THREE.SphereGeometry(0.035,20,14),gold);
+    ep.scale.set(1.12,0.42,1.02);
+    ep.position.set(side*0.114,0.652,-0.018);
+    ep.rotation.z=side*-0.35;
+    ep.frustumCulled=false;
+    obj.add(ep);
+  });
+  princeRig={head:headPivot,skins:skins};
+}
+var _ppV=new THREE.Vector3();
+var _ppM={};
+[-1,1].forEach(function(side){
+  _ppM[side]={sh:new THREE.Matrix4(),el:new THREE.Matrix4(),
+    e:new THREE.Euler()};
+});
+function applyPrincePose(p){
+  if(!princeRig)return;
+  princeRig.head.rotation.set(p.headX,p.headY,p.headZ);
+  [-1,1].forEach(function(side){
+    var M=_ppM[side];
+    M.e.set(side<0?p.shLx:p.shRx,0,side<0?p.shLz:p.shRz);
+    M.sh.makeRotationFromEuler(M.e);
+    M.e.set(side<0?p.elLx:p.elRx,0,side<0?p.elLz:p.elRz);
+    M.el.makeRotationFromEuler(M.e);
+  });
+  princeRig.skins.forEach(function(skin){
+    var pos=skin.pos.array,nor=skin.nor?skin.nor.array:null;
+    skin.verts.forEach(function(v){
+      var M=_ppM[v.side],j=v.i*3;
+      var bx=skin.base[j],by=skin.base[j+1],bz=skin.base[j+2];
+      var px=bx,py=by,pz=bz;
+      if(v.w2>0.001){
+        _ppV.set(bx-v.side*PRINCE_ELBOW.x,by-PRINCE_ELBOW.y,
+          bz-PRINCE_ELBOW.z).applyMatrix4(M.el);
+        px=bx+(_ppV.x+v.side*PRINCE_ELBOW.x-bx)*v.w2;
+        py=by+(_ppV.y+PRINCE_ELBOW.y-by)*v.w2;
+        pz=bz+(_ppV.z+PRINCE_ELBOW.z-bz)*v.w2;
+      }
+      _ppV.set(px-v.side*PRINCE_SHOULDER.x,py-PRINCE_SHOULDER.y,
+        pz-PRINCE_SHOULDER.z).applyMatrix4(M.sh);
+      pos[j]=px+(_ppV.x+v.side*PRINCE_SHOULDER.x-px)*v.w;
+      pos[j+1]=py+(_ppV.y+PRINCE_SHOULDER.y-py)*v.w;
+      pos[j+2]=pz+(_ppV.z+PRINCE_SHOULDER.z-pz)*v.w;
+      if(nor){
+        var nx=skin.baseN[j],ny=skin.baseN[j+1],nz=skin.baseN[j+2];
+        if(v.w2>0.001){
+          _ppV.set(nx,ny,nz).applyMatrix4(M.el);
+          nx+=(_ppV.x-nx)*v.w2;ny+=(_ppV.y-ny)*v.w2;nz+=(_ppV.z-nz)*v.w2;
+        }
+        _ppV.set(nx,ny,nz).applyMatrix4(M.sh);
+        nx+=(_ppV.x-nx)*v.w;ny+=(_ppV.y-ny)*v.w;nz+=(_ppV.z-nz)*v.w;
+        var il=1/Math.max(0.0001,Math.sqrt(nx*nx+ny*ny+nz*nz));
+        nor[j]=nx*il;nor[j+1]=ny*il;nor[j+2]=nz*il;
+      }
+    });
+    skin.pos.needsUpdate=true;
+    if(skin.nor)skin.nor.needsUpdate=true;
+  });
+}
+var PRINCE_REST={shLx:0,shLz:0,shRx:0,shRz:0,elLx:0,elLz:0,elRx:0,elRz:0,
+  headX:0,headY:0,headZ:0};
+function mixPrincePose(a,b,k){
+  var p={};
+  for(var key in a)p[key]=a[key]+(b[key]-a[key])*k;
+  return p;
+}
+/* la reverencia de despedida: baja, se sostiene un instante y
+   vuelve a erguirse justo antes de que se acabe el cuento */
+function princeBowAt(el){
+  return princeSmooth(13.45,14.15,el)*
+    (1-princeSmooth(14.55,14.97,el));
+}
+/* la coreografía de los quince segundos: se mira las manos, salta
+   de alegría con los brazos bajos o un poco abiertos a los lados
+   (nunca por encima de la cabeza) y se despide con una reverencia
+   elegante, los brazos barriendo hacia abajo y atrás */
+function princePoseAt(el,t){
+  var e=princeSmooth(0.45,1.25,el);
+  var look=Math.sin(t*1.9);
+  var A={
+    shLx:(-1.38+0.17*look+0.06*Math.sin(t*5.2))*e,
+    shRx:(-1.38-0.17*look+0.06*Math.cos(t*5.2))*e,
+    shLz:(0.45-0.14*look)*e,shRz:(-0.45-0.14*look)*e,
+    elLx:(-0.88+0.22*Math.sin(t*6.1))*e,
+    elRx:(-0.88+0.22*Math.cos(t*6.1))*e,
+    elLz:0.16*Math.sin(t*4.6)*e,elRz:-0.16*Math.sin(t*4.6)*e,
+    headX:0.36*e,headY:0.34*look*e,headZ:0.09*Math.sin(t*1.9+0.6)*e};
+  var jt=el-4.2,jump=Math.abs(Math.sin(jt*4.4));
+  /* brazos bajos, abriéndose un poco a los lados con cada salto;
+     en la vuelta entera se abren algo más, sin pasar de la
+     horizontal ni acercarse a la cabeza */
+  var open=0.10+0.22*jump+0.04*Math.sin(jt*8.8);
+  var spinK=princeSmooth(2.55,2.95,jt)*(1-princeSmooth(4.05,4.5,jt));
+  open+=(0.45-open)*spinK;
+  var B={
+    shLx:-0.22-0.20*jump+0.07*Math.sin(jt*8.8),
+    shRx:-0.22-0.20*jump-0.07*Math.sin(jt*8.8),
+    shLz:-open,shRz:open,
+    elLx:-0.60+0.32*Math.sin(jt*8.8),
+    elRx:-0.60-0.32*Math.sin(jt*8.8),
+    elLz:0.12*Math.sin(jt*8.8+1.2),elRz:-0.12*Math.sin(jt*8.8+1.2),
+    headX:-0.14-0.07*jump,headY:0.16*Math.sin(jt*2.2),
+    headZ:0.09*Math.sin(jt*4.4)};
+  var bow=princeBowAt(el);
+  var C={
+    /* los dos brazos barriendo hacia abajo y atrás, como en
+       una reverencia de teatro: las mangas del traje apenas
+       siguen a las manos, así que nada de pliegues al pecho
+       que se queden escondidos tras el torso */
+    shLx:-0.10+0.75*bow,shLz:-0.16-0.20*bow,
+    elLx:-0.30+0.18*bow,elLz:0.06*bow,
+    shRx:-0.10+0.75*bow,shRz:0.16+0.20*bow,
+    elRx:-0.30+0.18*bow,elRz:-0.06*bow,
+    headX:0.02+0.30*bow,
+    headY:0.10*Math.sin(t*2.0)*(1-bow)-0.06*bow,
+    headZ:0.05+0.07*bow};
+  var p=A,k=princeSmooth(3.92,4.48,el);
+  if(k>0)p=mixPrincePose(p,B,k);
+  k=princeSmooth(13.05,13.55,el);
+  if(k>0)p=mixPrincePose(p,C,k);
+  /* ni un instante rígido: un vaivén leve siempre */
+  p.shLx+=0.035*Math.sin(t*2.3);p.shRx+=0.035*Math.sin(t*2.3+2.1);
+  p.shLz-=0.03*Math.sin(t*1.7);p.shRz+=0.03*Math.sin(t*1.7+1.3);
+  return p;
 }
 (function buildPrince(){
   var g=new THREE.Group();
@@ -4361,6 +4550,7 @@ function mistBurst(origin,count,spread){
   /* el modelo real sustituye a la recreación en cuanto llega */
   loadModel('prince-titi',false,function(obj){
     obj.position.y=-0.44;
+    rigPrinceModel(obj);
     tilt.add(obj);
     g.visible=false;
     princeModelReady=true;
@@ -4379,6 +4569,7 @@ function princeCleanup(){
   princeActive=false;
   if(princeObj)princeObj.visible=false;
   if(princeTilt)princeTilt.rotation.set(0,0,0);
+  applyPrincePose(PRINCE_REST);
   if(frog&&frogState==='prince'){
     frog.visible=true;frogState='home';
     frogHome=frogHomePos();
@@ -4406,6 +4597,7 @@ function startPrinceSequence(){
         princeObj.position.set(CAULDRON.x-0.02,0,CAULDRON.z+0.68);
         princeObj.rotation.y=0;princeObj.scale.setScalar(0.01);
         if(princeTilt)princeTilt.rotation.set(0,0,0);
+        applyPrincePose(PRINCE_REST);
       }
       playSample('fairy-dust',0.5,1);
       setTimeout(function(){playSample('level-up-magic',0.4,1,2.4);},420);
@@ -4462,19 +4654,21 @@ function updatePrince(nowMs,t){
   var popE=1-Math.pow(1-pop,3);
   var popS=0.01+0.99*popE+Math.sin(pop*Math.PI)*0.08;
   if(princeModelReady&&princeTilt){
-    /* el modelo no trae esqueleto: habla el cuerpo entero */
+    /* brazos y cabeza articulados por código, y el cuerpo entero
+       acompañando: inclinarse, saltar, girar y balancearse */
+    applyPrincePose(princePoseAt(el,t));
     var T=princeTilt,squash=1;
     if(el<4.2){
       /* inclinado, mirándose una mano y luego la otra */
       var k2=Math.min(1,Math.max(0,(el-0.5)/0.7));
       var e2=k2*k2*(3-2*k2);
-      T.rotation.x=(0.30+Math.sin(t*5.2)*0.035)*e2;
+      T.rotation.x=(0.24+Math.sin(t*5.2)*0.035)*e2;
       T.rotation.y=Math.sin(t*1.9)*0.30*e2;
       T.rotation.z=Math.sin(t*2.6)*0.06*e2;
       princeObj.position.y=Math.abs(Math.sin(t*3.2))*0.02*e2;
       princeObj.rotation.y=Math.sin(t*1.3)*0.06*e2;
       squash=1-0.025*e2+Math.sin(t*6.4)*0.012*e2;
-    }else if(el<13.6){
+    }else if(el<13.25){
       /* saltando de alegría, con una vuelta entera */
       var jt2=el-4.2;
       var jump2=Math.abs(Math.sin(jt2*4.4));
@@ -4490,13 +4684,20 @@ function updatePrince(nowMs,t){
         burst(sparkles,princeObj.position.clone().add(
           new THREE.Vector3(0,0.72,0)),0xffd76a,2,0.5,0.7);
     }else{
-      /* se despide balanceándose, que se le acaba el cuento */
-      var wk2=Math.min(1,(el-13.6)/0.5);
-      princeObj.position.y=Math.abs(Math.sin(t*3.4))*0.035*(1-wk2*0.5);
-      T.rotation.x=-0.05*wk2;
-      T.rotation.y=Math.sin(t*3.5)*0.14*wk2;
-      T.rotation.z=Math.sin(t*7)*0.13*wk2;
+      /* se despide con una reverencia de príncipe: inclinarse
+         desde la cintura y volver a erguirse, que se le acaba
+         el cuento. La cadera acompaña para que los pies queden
+         plantados en el suelo durante la inclinación */
+      var bow2=princeBowAt(el);
+      var bowAng=0.60*bow2;
+      princeObj.position.y=-0.44*(1-Math.cos(bowAng))+
+        Math.abs(Math.sin(t*3.4))*0.015*(1-bow2);
+      princeObj.position.z=CAULDRON.z+0.68+0.44*Math.sin(bowAng);
+      T.rotation.x=bowAng-0.03*(1-bow2);
+      T.rotation.y=Math.sin(t*2.0)*0.05*(1-bow2)-0.08*bow2;
+      T.rotation.z=Math.sin(t*2.6)*0.04*(1-bow2)+0.06*bow2;
       princeObj.rotation.y=0;
+      squash=1-0.02*bow2;
     }
     princeObj.scale.set(popS/Math.sqrt(squash),popS*squash,
       popS/Math.sqrt(squash));
@@ -4518,15 +4719,15 @@ function updatePrince(nowMs,t){
     princeObj.position.y=Math.abs(Math.sin(t*3.2))*0.012*e;
     princeObj.rotation.y=Math.sin(t*1.3)*0.08*e;
     P.cape.rotation.x=0.14+Math.sin(t*2.2)*0.03;
-  }else if(el<13.6){
-    /* saltando de alegría, brazos al cielo y una vuelta entera */
+  }else if(el<13.25){
+    /* saltando de alegría, brazos bajos y una vuelta entera */
     var jt=el-4.2;
     var jump=Math.abs(Math.sin(jt*4.4));
     princeObj.position.y=jump*0.17;
     var wave=Math.sin(jt*8.8);
     P.armL.rotation.x=-0.25;P.armR.rotation.x=-0.25;
-    P.armL.rotation.z=2.55+wave*0.35;
-    P.armR.rotation.z=-2.55-wave*0.35;
+    P.armL.rotation.z=-(0.35+0.30*jump)-wave*0.08;
+    P.armR.rotation.z=0.35+0.30*jump+wave*0.08;
     P.foreL.rotation.x=-0.25+Math.sin(jt*8.8)*0.3;
     P.foreR.rotation.x=-0.25-Math.sin(jt*8.8)*0.3;
     P.foreL.rotation.z=0;P.foreR.rotation.z=0;
@@ -4540,15 +4741,19 @@ function updatePrince(nowMs,t){
       burst(sparkles,princeObj.position.clone().add(
         new THREE.Vector3(0,0.55,0)),0xffd76a,2,0.5,0.7);
   }else{
-    /* se despide saludando, que se le acaba el cuento */
-    var wk=Math.min(1,(el-13.6)/0.5);
-    princeObj.position.y=Math.abs(Math.sin(t*3.4))*0.03*(1-wk*0.5);
-    P.armL.rotation.x=0;P.armL.rotation.z=0.22;
-    P.armR.rotation.x=-0.4;P.armR.rotation.z=-2.7;
-    P.foreR.rotation.z=Math.sin(t*11)*0.55;
-    P.foreL.rotation.x=0;P.foreR.rotation.x=0;
-    P.head.rotation.x=-0.05;
-    P.cape.rotation.x=0.2;
+    /* se despide con una reverencia, que se le acaba el cuento */
+    var bow3=princeBowAt(el);
+    var bowAng3=0.60*bow3;
+    princeObj.position.y=-0.44*(1-Math.cos(bowAng3))+
+      Math.abs(Math.sin(t*3.4))*0.015*(1-bow3);
+    princeObj.position.z=CAULDRON.z+0.68+0.44*Math.sin(bowAng3);
+    if(princeTilt)princeTilt.rotation.x=bowAng3;
+    P.armL.rotation.x=0.52*bow3;P.armL.rotation.z=-0.50*bow3;
+    P.armR.rotation.x=0.52*bow3;P.armR.rotation.z=0.50*bow3;
+    P.foreR.rotation.z=0;
+    P.foreL.rotation.x=-0.12*bow3;P.foreR.rotation.x=-0.12*bow3;
+    P.head.rotation.x=0.30*bow3;
+    P.cape.rotation.x=0.2+0.35*bow3;
     princeObj.rotation.y=0;
   }
 }
